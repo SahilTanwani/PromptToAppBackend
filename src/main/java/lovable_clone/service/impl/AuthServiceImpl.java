@@ -4,18 +4,16 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lovable_clone.dto.authdto.AuthResponse;
-import lovable_clone.dto.authdto.LoginRequest;
-import lovable_clone.dto.authdto.SignupRequest;
+import lovable_clone.dto.authdto.GoogleAuthRequest;
 import lovable_clone.entity.User;
-import lovable_clone.error.BadRequestException;
+import lovable_clone.error.InvalidGoogleTokenException;
 import lovable_clone.mapper.UserMapper;
 import lovable_clone.repository.UserRepository;
 import lovable_clone.security.AuthUtil;
+import lovable_clone.security.GoogleTokenVerifier;
+import lovable_clone.security.GoogleUserInfo;
 import lovable_clone.service.AuthService;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -24,30 +22,36 @@ import org.springframework.stereotype.Service;
 public class AuthServiceImpl implements AuthService {
     UserRepository userRepository;
     UserMapper userMapper;
-    PasswordEncoder passwordEncoder;
     AuthUtil authUtil;
-    AuthenticationManager authenticationManager;
-    @Override
-    public AuthResponse signup(SignupRequest request) {
-        userRepository.findByUsername(request.username()).ifPresent(user -> {
-            throw new BadRequestException("User Already Exists with username "+request.username());
-        });
-        User user = userMapper.toEntity(request);
-        user.setPassword(passwordEncoder.encode(request.password()));
-        user = userRepository.save(user);
-        String token = authUtil.generateAccessToken(user);
-        return new AuthResponse(token,userMapper.toUserProfileResponse(user));
-    }
+    GoogleTokenVerifier googleTokenVerifier;
 
     @Override
-    public AuthResponse login(LoginRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.username(), request.password())
-        );
+    public AuthResponse loginWithGoogle(GoogleAuthRequest request) {
+        GoogleUserInfo googleUser = googleTokenVerifier.verify(request.credential())
+                .orElseThrow(() -> new InvalidGoogleTokenException("Google sign-in token is invalid or expired"));
 
-        User user = (User) authentication.getPrincipal();
+        if (!googleUser.emailVerified()) {
+            throw new InvalidGoogleTokenException("Google account email is not verified");
+        }
+
+        User user = userRepository.findByGoogleId(googleUser.googleId())
+                .orElseGet(() -> createUser(googleUser));
 
         String token = authUtil.generateAccessToken(user);
         return new AuthResponse(token, userMapper.toUserProfileResponse(user));
+    }
+
+    private User createUser(GoogleUserInfo googleUser) {
+        User newUser = User.builder()
+                .googleId(googleUser.googleId())
+                .email(googleUser.email())
+                .name(googleUser.name())
+                .build();
+        try {
+            return userRepository.save(newUser);
+        } catch (DataIntegrityViolationException e) {
+            return userRepository.findByGoogleId(googleUser.googleId())
+                    .orElseThrow(() -> e);
+        }
     }
 }

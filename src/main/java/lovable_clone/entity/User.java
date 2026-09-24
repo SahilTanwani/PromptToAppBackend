@@ -5,12 +5,8 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
 
 import java.time.Instant;
-import java.util.Collection;
-import java.util.List;
 
 @Getter
 @Setter
@@ -20,13 +16,16 @@ import java.util.List;
 @NoArgsConstructor
 @Builder
 @Table(name = "users")
-public class User implements UserDetails {
+public class User {
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id;
 
-    String username;
-    String password;
+    String email;
+
+    @Column(unique = true, nullable = false)
+    String googleId;
+
     String name;
     @Column(unique = true)
     String stripeCustomerId;
@@ -37,9 +36,4 @@ public class User implements UserDetails {
     Instant updatedAt;
 
     Instant deletedAt; //soft delete
-
-    @Override
-    public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of();
-    }
 }
