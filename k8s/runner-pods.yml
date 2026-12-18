@@ -35,12 +35,15 @@ spec:
           ports:
             - containerPort: 5173
           resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi" # Without an explicit request it defaults to the 1Gi limit, so only ~6 previews fit on a laptop
             limits:
               memory: "1Gi" # Prevent one user from crashing the node
 
         # 2. THE SYNCER (File Sync)
         - name: syncer
-          image: minio/mc
+          image: bitnamilegacy/minio-client:latest  # minio/mc is no longer on Docker Hub
           command: ["/bin/sh", "-c", "sleep infinity"]
           env:
             - name: MC_HOST_myminio

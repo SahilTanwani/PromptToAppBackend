@@ -52,7 +52,8 @@ const server = http.createServer(async (req, res) => {
     const targetIp = await getTarget(hostname);
 
     if (!targetIp) {
-        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        // CORS so the editor (localhost:5173) can poll preview readiness
+        res.writeHead(404, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
         return res.end(`Preview not found for ${hostname}.`);
     }
 
@@ -62,7 +63,7 @@ const server = http.createServer(async (req, res) => {
     proxy.web(req, res, { target }, (e) => {
         console.error(`Proxy Error (Web): ${hostname}`, e.message);
         if (!res.headersSent) {
-            res.writeHead(502);
+            res.writeHead(502, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
             res.end('Vite server unavailable...');
         }
     });
