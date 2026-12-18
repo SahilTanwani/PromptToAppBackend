@@ -10,6 +10,7 @@ import lovable_clone.repository.UsageLogRepository;
 import lovable_clone.security.AuthUtil;
 import lovable_clone.service.SubscriptionService;
 import lovable_clone.service.UsageService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -22,6 +23,10 @@ public class UsageServiceImpl implements UsageService {
     private final UsageLogRepository usageLogRepository;
     private final AuthUtil authUtil;
     private final SubscriptionService subscriptionService;
+
+    // Daily token allowance for users without an active (Stripe) subscription
+    @Value("${usage.free-tier-tokens-per-day:100000}")
+    private int freeTierTokensPerDay;
 
 
     @Override
@@ -46,10 +51,10 @@ public class UsageServiceImpl implements UsageService {
         UsageLog todayLog = usageLogRepository.findByUserIdAndDate(userId, today).
                 orElseGet(() -> createNewDailyLog(userId, today));
 
-        if(plan.unlimitedAi()) return;
+        if(plan != null && Boolean.TRUE.equals(plan.unlimitedAi())) return;
 
         int currentUsage = todayLog.getTokensUsed();
-        int limit = plan.maxTokensPerDay();
+        int limit = (plan != null && plan.maxTokensPerDay() != null) ? plan.maxTokensPerDay() : freeTierTokensPerDay;
 
         if(currentUsage >=  limit) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,

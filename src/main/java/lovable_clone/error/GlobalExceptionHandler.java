@@ -8,6 +8,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.nio.channels.AcceptPendingException;
@@ -55,6 +56,13 @@ public class GlobalExceptionHandler {
          log.error(apiError.toString(), ex);
          return ResponseEntity.status(apiError.status()).body(apiError);
     }
+    // @PreAuthorize failures (AuthorizationDeniedException) - previously fell through as a 500
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex) {
+        ApiError apiError = new ApiError(HttpStatus.FORBIDDEN, "You don't have permission to perform this action on this project");
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(apiError);
+    }
+
     @ExceptionHandler(JwtException.class)
     public ResponseEntity<ApiError> handleJwtException(JwtException ex) {
         ApiError apiError = new ApiError(HttpStatus.UNAUTHORIZED, "Invalid or expired JWT token: " + ex.getMessage());

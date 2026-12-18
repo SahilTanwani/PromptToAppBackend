@@ -35,6 +35,24 @@ public class LlmResponseParser {
             "(path|args)=\"([^\"]+)\""
     );
 
+    // Some models leak fragments of their own tool-call markup (e.g. "</parameter>", "<invoke ...>")
+    // at the start/end of <file> bodies. Those lines are never valid source, so strip them.
+    private static final Pattern LEAKED_MARKUP_LINE = Pattern.compile(
+            "^\\s*</?(parameter|invoke|function_calls|function_results|antml:[a-z_]+)\\b[^>]*>\\s*$",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    static String stripLeakedMarkup(String content) {
+        List<String> lines = new ArrayList<>(List.of(content.split("\\R", -1)));
+        while (!lines.isEmpty() && (lines.getFirst().isBlank() || LEAKED_MARKUP_LINE.matcher(lines.getFirst()).matches())) {
+            lines.removeFirst();
+        }
+        while (!lines.isEmpty() && (lines.getLast().isBlank() || LEAKED_MARKUP_LINE.matcher(lines.getLast()).matches())) {
+            lines.removeLast();
+        }
+        return String.join("\n", lines) + "\n";
+    }
+
     public List<ChatEvent> parseChatEvents(String fullResponse, ChatMessage parentMessage) {
         List<ChatEvent> events = new ArrayList<>();
         int orderCounter = 1;
@@ -59,6 +77,7 @@ public class LlmResponseParser {
                 case "file" -> {
                     builder.type(ChatEventType.FILE_EDIT);
                     builder.filePath(attrMap.get("path")); // Required for files
+                    builder.content(stripLeakedMarkup(content));
 //                    builder.content(null);
                 }
                 case "tool" -> {

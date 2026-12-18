@@ -99,9 +99,10 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     @PreAuthorize("@security.canEditProject(#projectId)")
-    public ProjectResponse updateProject(Long id, ProjectRequest request) {
+    public ProjectResponse updateProject(Long projectId, ProjectRequest request) {
+        // param must be named projectId - it is referenced as #projectId in @PreAuthorize above
         Long userId = authUtil.getCurrentUserId();
-        Project project = getAccessibleProjectById(id,userId);
+        Project project = getAccessibleProjectById(projectId,userId);
 
         project.setName(request.name());
         project = projectRepository.save(project);
